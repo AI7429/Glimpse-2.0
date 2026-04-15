@@ -148,6 +148,24 @@ class LedgerRepositoryIntegrationTests(unittest.TestCase):
 
         self.assertEqual(recovered.source_id, "strategy-002")
 
+    def test_initialize_schema_is_idempotent_for_upgraded_database(self) -> None:
+        self.repository.initialize_schema()
+
+        self.repository.initialize_schema()
+
+        persisted = self.repository.create_entry(
+            LedgerEntryDraft(
+                ledger_type="market",
+                occurred_at=datetime(2026, 4, 15, 12, 10, tzinfo=timezone.utc),
+                source_type="manual",
+                source_id="market-001",
+                created_by="operator-1",
+                payload={"price_point": 102.4, "instrument": "BTC-USD"},
+            )
+        )
+
+        self.assertEqual(persisted.source_id, "market-001")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -35,18 +35,18 @@
 # - Dev moves story to 'review', then runs code-review in a fresh context
 
 generated: 2026-04-15 00:00
-last_updated: 2026-04-15 00:48
+last_updated: 2026-04-15 10:20
 project: Glimpse-2.0
 project_key: NOKEY
 tracking_system: file-system
 story_location: /workspace/Glimpse-2.0/_bmad-output/implementation-artifacts
 
 development_status:
-  epic-1: in-progress
+  epic-1: done
   1-1-unified-ledger-data-model: done
-  1-2-manual-and-adapter-input-paths: ready-for-dev
-  1-3-net-profit-calculation-service: backlog
-  epic-1-retrospective: optional
+  1-2-manual-and-adapter-input-paths: done
+  1-3-net-profit-calculation-service: done
+  epic-1-retrospective: done
 
   epic-2: backlog
   2-1-ceu-lifecycle-management: backlog

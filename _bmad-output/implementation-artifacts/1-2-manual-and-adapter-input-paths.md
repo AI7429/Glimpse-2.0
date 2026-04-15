@@ -1,6 +1,6 @@
 # Story 1.2: 手工录入与适配器导入双路径
 
-Status: ready-for-dev
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -21,27 +21,33 @@ so that 第一阶段可以先稳定收集事实，再逐步自动化导入。
 
 ## Tasks / Subtasks
 
-- [ ] 扩展账本来源与重复处理元数据模型（AC: 1, 3, 4, 5, 6）
-  - [ ] 为手工录入与适配器导入补齐来源追踪字段，至少覆盖 source_type、source_id 之外的 adapter 标识、导入时间与原始来源摘要。
-  - [ ] 为重复保留样本补齐显式状态字段，至少能表达“正常事实 / 重复保留样本 / 人工说明样本”以及默认是否进入正式聚合。
-  - [ ] 为适配器幂等补齐源事件或批次标识字段，避免把重复导入重新计入统一账本。
-- [ ] 实现手工录入路径与重复检测规则（AC: 1, 2, 3）
-  - [ ] 提供手工录入入口契约，在当前仓库无 Web scaffold 的前提下，最少实现可测试的服务接口或应用层输入边界。
-  - [ ] 为 market、execution、risk、operating 四类账本分别定义确定性的关键字段重复判定规则。
-  - [ ] 对手工重复录入返回明确冲突结果，支持合并、覆盖说明或保留独立记录三种决策分支。
-- [ ] 实现适配器导入路径与幂等隔离（AC: 4, 5, 6）
-  - [ ] 定义适配器导入请求契约，要求调用方提供 adapter 标识、源事件标识或批次标识。
-  - [ ] 对重复源事件执行幂等保护，或对重复批次执行隔离，不允许默默形成新的正式账本事实。
-  - [ ] 为适配器来源事实保留原始来源信息查询能力，满足详情查看需求。
-- [ ] 建立默认聚合排除与详情查询骨架（AC: 3, 6）
-  - [ ] 为后续统一核算、默认聚合和阶段判断提供“默认排除重复保留样本”的查询口径。
-  - [ ] 提供单条账本记录详情查询骨架，能返回来源类型、来源标识、录入/导入时间与原始来源摘要。
-- [ ] 补充测试（AC: 1, 2, 3, 4, 5, 6）
-  - [ ] 编写手工录入集成测试，覆盖 manual 来源、录入人、录入时间落库。
-  - [ ] 编写手工重复录入冲突提示测试，覆盖合并、覆盖说明或保留独立记录至少一种冲突决策分支。
-  - [ ] 编写重复保留样本默认聚合排除测试。
-  - [ ] 编写适配器导入集成测试，覆盖 adapter 标识与导入时间落库。
-  - [ ] 编写重复导入幂等测试，覆盖同一源事件或同一批次再次提交时不被重复计入。
+- [x] 扩展账本来源与重复处理元数据模型（AC: 1, 3, 4, 5, 6）
+  - [x] 为手工录入与适配器导入补齐来源追踪字段，至少覆盖 source_type、source_id 之外的 adapter 标识、导入时间与原始来源摘要。
+  - [x] 为重复保留样本补齐显式状态字段，至少能表达“正常事实 / 重复保留样本 / 人工说明样本”以及默认是否进入正式聚合。
+  - [x] 为适配器幂等补齐源事件或批次标识字段，避免把重复导入重新计入统一账本。
+- [x] 实现手工录入路径与重复检测规则（AC: 1, 2, 3）
+  - [x] 提供手工录入入口契约，在当前仓库无 Web scaffold 的前提下，最少实现可测试的服务接口或应用层输入边界。
+  - [x] 为 market、execution、risk、operating 四类账本分别定义确定性的关键字段重复判定规则。
+  - [x] 对手工重复录入返回明确冲突结果，支持合并、覆盖说明或保留独立记录三种决策分支。
+- [x] 实现适配器导入路径与幂等隔离（AC: 4, 5, 6）
+  - [x] 定义适配器导入请求契约，要求调用方提供 adapter 标识、源事件标识或批次标识。
+  - [x] 对重复源事件执行幂等保护，或对重复批次执行隔离，不允许默默形成新的正式账本事实。
+  - [x] 为适配器来源事实保留原始来源信息查询能力，满足详情查看需求。
+- [x] 建立默认聚合排除与详情查询骨架（AC: 3, 6）
+  - [x] 为后续统一核算、默认聚合和阶段判断提供“默认排除重复保留样本”的查询口径。
+  - [x] 提供单条账本记录详情查询骨架，能返回来源类型、来源标识、录入/导入时间与原始来源摘要。
+- [x] 补充测试（AC: 1, 2, 3, 4, 5, 6）
+  - [x] 编写手工录入集成测试，覆盖 manual 来源、录入人、录入时间落库。
+  - [x] 编写手工重复录入冲突提示测试，覆盖合并、覆盖说明或保留独立记录至少一种冲突决策分支。
+  - [x] 编写重复保留样本默认聚合排除测试。
+  - [x] 编写适配器导入集成测试，覆盖 adapter 标识与导入时间落库。
+  - [x] 编写重复导入幂等测试，覆盖同一源事件或同一批次再次提交时不被重复计入。
+
+### Review Findings
+
+- [x] [Review][Patch] 重复执行迁移会让已升级数据库在再次启动时失败 [src/infrastructure/persistence/ledger/repository.py:23]
+- [x] [Review][Patch] 缺少 source_batch_id 回退分支的幂等测试，AC 5 仍未被完整验收 [tests/integration/ledger/test_intake_service.py:144]
+- [x] [Review][Patch] 详情与录入/导入时间的验收断言不完整，AC 1、4、6 缺少直接测试证据 [tests/integration/ledger/test_intake_service.py:30]
 
 ## Dev Notes
 
@@ -123,15 +129,37 @@ GPT-5.4
 
 ### Debug Log References
 
+- python -m unittest tests.unit.ledger.test_validation tests.unit.ledger.test_intake_service tests.integration.ledger.test_repository tests.integration.ledger.test_intake_service
+- python -m unittest discover -s tests -t . -p 'test_*.py'
+
 ### Completion Notes List
 
 - 已根据 PRD、Architecture、Epics/Stories 与 Story 1.1 已有实现生成 Story 1.2 的 ready-for-dev 级别上下文。
 - 已把实现前审阅识别出的 3 个阻断点转译为 Story 级 Technical Requirements：重复事实判定键、重复保留样本默认排除模型、适配器幂等来源契约。
+- 已扩展 LedgerEntry 元数据与增量迁移，补齐来源摘要、重复状态、默认聚合标记、重复组和适配器幂等键。
+- 已新增 LedgerIntakeService、手工录入请求契约与适配器导入请求契约，支持手工冲突提示、merge/annotate/retain 三种决策与 adapter 幂等导入。
+- 已新增详情查询与默认聚合查询骨架，并通过 unittest 覆盖 manual 来源落库、重复冲突、重复样本聚合排除、adapter 详情与 source_event 幂等。
+- 已根据 code review 修复迁移重复执行问题，并补齐 source_batch_id 幂等测试及详情中的 source_id/recorded_at 断言。
 
 ### File List
 
 - _bmad-output/implementation-artifacts/1-2-manual-and-adapter-input-paths.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+- src/domain/ledger/models.py
+- src/domain/ledger/validators.py
+- src/domain/ledger/intake_service.py
+- src/domain/ledger/__pycache__/models.cpython-39.pyc (deleted)
+- src/domain/ledger/__pycache__/validators.cpython-39.pyc (deleted)
+- src/infrastructure/persistence/ledger/repository.py
+- src/infrastructure/persistence/ledger/__pycache__/repository.cpython-39.pyc (deleted)
+- src/infrastructure/persistence/migrations/0002_add_ledger_intake_metadata.sql
+- tests/unit/ledger/test_intake_service.py
+- tests/unit/ledger/__pycache__/test_validation.cpython-39.pyc (deleted)
+- tests/integration/ledger/test_intake_service.py
+- tests/integration/ledger/__pycache__/test_repository.cpython-39.pyc (deleted)
 
 ## Change Log
 
 - 2026-04-15: 创建 Story 1.2 implementation artifact，补齐手工录入、重复检测、默认聚合排除与适配器幂等的实现约束。
+- 2026-04-15: 完成 Story 1.2 开发，实现双路径 intake 服务、重复决策、适配器幂等、详情查询与回归测试，并将状态更新为 review。
+- 2026-04-15: 修复 code review 提出的迁移幂等与验收覆盖缺口，复测通过后将状态更新为 done。

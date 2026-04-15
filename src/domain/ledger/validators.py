@@ -13,6 +13,7 @@ class LedgerValidationError(ValueError):
 
 ALLOWED_LEDGER_TYPES: Set[str] = {"market", "execution", "risk", "operating"}
 ALLOWED_SOURCE_TYPES: Set[str] = {"manual", "adapter"}
+ALLOWED_DUPLICATE_STATUSES: Set[str] = {"normal", "duplicate-retained", "manual-note"}
 MINIMUM_PAYLOAD_FIELDS: Dict[str, Set[str]] = {
     "market": {"price_point", "instrument"},
     "execution": {"action", "target", "result"},
@@ -55,6 +56,22 @@ def validate_ledger_entry(draft: LedgerEntryDraft) -> LedgerEntryDraft:
         raise LedgerValidationError("created_by is required")
     if not isinstance(draft.payload, dict):
         raise LedgerValidationError("payload must be a dict")
+    if not isinstance(draft.source_metadata, dict):
+        raise LedgerValidationError("source_metadata must be a dict")
+
+    duplicate_status = _normalized_member(
+        draft.duplicate_status,
+        "duplicate_status",
+        ALLOWED_DUPLICATE_STATUSES,
+    )
+    if not isinstance(draft.include_in_aggregation, bool):
+        raise LedgerValidationError("include_in_aggregation must be a bool")
+    if draft.duplicate_note is not None and not _non_empty_text(draft.duplicate_note):
+        raise LedgerValidationError("duplicate_note must be non-empty when provided")
+    if draft.idempotency_key is not None and not _non_empty_text(draft.idempotency_key):
+        raise LedgerValidationError("idempotency_key must be non-empty when provided")
+    if draft.duplicate_signature is not None and not _non_empty_text(draft.duplicate_signature):
+        raise LedgerValidationError("duplicate_signature must be non-empty when provided")
 
     missing_fields = _missing_required_fields(draft.payload, MINIMUM_PAYLOAD_FIELDS[ledger_type])
     if missing_fields:
@@ -72,9 +89,15 @@ def validate_ledger_entry(draft: LedgerEntryDraft) -> LedgerEntryDraft:
         draft,
         ledger_type=ledger_type,
         source_type=source_type,
+        duplicate_status=duplicate_status,
         source_id=draft.source_id.strip(),
         created_by=draft.created_by.strip(),
+        duplicate_group_id=_normalized_optional_text(draft.duplicate_group_id),
+        duplicate_note=_normalized_optional_text(draft.duplicate_note),
+        duplicate_signature=_normalized_optional_text(draft.duplicate_signature),
+        idempotency_key=_normalized_optional_text(draft.idempotency_key),
         occurred_at=draft.occurred_at.astimezone(timezone.utc),
+        source_metadata=_normalized_metadata(draft.source_metadata),
     )
 
 
@@ -112,3 +135,25 @@ def _non_empty_text(value: object) -> bool:
 
 def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _normalized_optional_text(value: object) -> str | None:
+    if value is None:
+        return None
+    if not _non_empty_text(value):
+        raise LedgerValidationError("optional text fields must be non-empty when provided")
+    return str(value).strip()
+
+
+def _normalized_metadata(metadata: Dict[str, Any]) -> Dict[str, Any]:
+    normalized: Dict[str, Any] = {}
+    for key, value in metadata.items():
+        if not _non_empty_text(key):
+            raise LedgerValidationError("source_metadata keys must be non-empty strings")
+        if isinstance(value, str):
+            if not value.strip():
+                raise LedgerValidationError(f"source_metadata[{key}] must be non-empty when string")
+            normalized[key.strip()] = value.strip()
+        else:
+            normalized[key.strip()] = value
+    return normalized
