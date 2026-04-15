@@ -1,0 +1,44 @@
+[
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:145-183",
+        "trigger_condition": "手工重复录入被选择为独立记录",
+        "guard_snippet": "if duplicate_resolution == 'keep_separate': require_exclusion_flag_from_default_aggregates()",
+        "potential_consequence": "重复事实再次污染统一口径"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:241-259",
+        "trigger_condition": "待补齐 CEU 超期未复核",
+        "guard_snippet": "if remediation_due_at < now(): escalate_to_governance_queue()",
+        "potential_consequence": "失效对象长期滞留系统"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:384-436",
+        "trigger_condition": "审批已部分执行后超过有效期",
+        "guard_snippet": "if executed_partially and approval_expired: require_reapproval_for_remaining_scope()",
+        "potential_consequence": "过期批准继续覆盖剩余动作"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:492-517",
+        "trigger_condition": "冻结解除但目标状态缺失",
+        "guard_snippet": "if unlock_target_state is null: reject_unlock_request()",
+        "potential_consequence": "系统离开冻结后状态不明"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:606-660",
+        "trigger_condition": "共享归因分摊比例总和不为 100%",
+        "guard_snippet": "if allocation_total != 100: reject_shared_attribution_submission()",
+        "potential_consequence": "汇总口径出现重复或缺口"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:742-821",
+        "trigger_condition": "外部消费方不支持语义透传字段",
+        "guard_snippet": "if consumer_semantic_support == false: mark_export_as_untrusted()",
+        "potential_consequence": "下游系统误用不完整结论"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:944-972",
+        "trigger_condition": "阶段结果为不可判定但仍尝试推进",
+        "guard_snippet": "if stage_result == 'indeterminate': block_transition_and_open_remediation()",
+        "potential_consequence": "证据不足时仍升级阶段"
+    }
+]

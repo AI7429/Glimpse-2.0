@@ -1,0 +1,44 @@
+[
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:140-176",
+        "trigger_condition": "手工重复录入被选择为保留独立记录",
+        "guard_snippet": "if duplicate_choice == 'keep_separate': require_duplicate_reason(); exclude_from_default_aggregates()",
+        "potential_consequence": "统一账本再次被重复事实污染"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:231-259",
+        "trigger_condition": "CEU 恢复失败且责任人未分配",
+        "guard_snippet": "if remediation_owner is null: assign_governance_queue_owner(); block_retry()",
+        "potential_consequence": "待补齐对象长期滞留失管"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:384-431",
+        "trigger_condition": "审批有效期配置缺失或为空",
+        "guard_snippet": "if approval_ttl is null: default_to_expired(); require_reapproval()",
+        "potential_consequence": "高风险批准被无限期复用"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:492-517",
+        "trigger_condition": "冻结解除后目标状态未明确",
+        "guard_snippet": "if unlock_target_state not in ['manual-control','pending-recovery','pending-rollback']: reject_unlock()",
+        "potential_consequence": "系统从冻结态回到不明确状态"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:606-660",
+        "trigger_condition": "共享归因分摊总和不等于 100%",
+        "guard_snippet": "if allocation_sum != 100: reject_shared_attribution()",
+        "potential_consequence": "汇总结果重复或残缺"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:742-821",
+        "trigger_condition": "外部消费者忽略语义透传标记",
+        "guard_snippet": "if consumer_ack_semantics != true: downgrade_export_status('incomplete')",
+        "potential_consequence": "下游报表误读不完整结论"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:944-972",
+        "trigger_condition": "阶段检查返回不可判定后仍被自动推进",
+        "guard_snippet": "if stage_result == 'indeterminate': block_stage_transition()",
+        "potential_consequence": "系统在证据不足时升级"
+    }
+]

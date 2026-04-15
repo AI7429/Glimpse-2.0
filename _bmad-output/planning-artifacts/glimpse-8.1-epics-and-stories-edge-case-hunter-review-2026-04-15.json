@@ -1,0 +1,74 @@
+[
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:160-192",
+        "trigger_condition": "净利润窗口内成本字段缺失或延迟到达",
+        "guard_snippet": "if has_missing_cost_fields(window): mark_profit_state('incomplete') and block_comparison()",
+        "potential_consequence": "净利润失真并误导放量判断"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:289-317",
+        "trigger_condition": "动作类型未命中任何风险分级规则",
+        "guard_snippet": "if action_type not in risk_rule_map: set_risk_level('high'); require_manual_approval()",
+        "potential_consequence": "未分类动作绕过审批阻断"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:318-346",
+        "trigger_condition": "审批请求已终态后再次提交审批结果",
+        "guard_snippet": "if approval_request.status in ['approved','rejected','cancelled']: reject_state_change()",
+        "potential_consequence": "审批历史出现冲突结果"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:347-375",
+        "trigger_condition": "同一治理者同时发起并二次确认受保护动作",
+        "guard_snippet": "if confirmer_id == requester_id: reject_double_confirm()",
+        "potential_consequence": "双重确认退化为自我确认"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:376-404",
+        "trigger_condition": "多条熔断规则同时命中且回退层级冲突",
+        "guard_snippet": "rollback_level = select_highest_severity(trigger_matches); persist_single_decision()",
+        "potential_consequence": "熔断范围和回退动作不一致"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:405-437",
+        "trigger_condition": "四层回退执行到一半发生失败",
+        "guard_snippet": "run_rollback_plan_transactionally() or record_partial_failure_and_freeze_recovery()",
+        "potential_consequence": "系统停在混合不稳定状态"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:467-495",
+        "trigger_condition": "同一账本记录被重复关联到多个试验",
+        "guard_snippet": "enforce_unique_experiment_link(ledger_entry_id) unless link_mode == 'shared'",
+        "potential_consequence": "结果归因重复计算"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:496-524",
+        "trigger_condition": "状态快照窗口缺少某类账本覆盖",
+        "guard_snippet": "if ledger_coverage(window) < required_coverage: mark_snapshot_incomplete() and block_stage_use()",
+        "potential_consequence": "快照失真导致阶段判断错误"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:525-553",
+        "trigger_condition": "五维评分中部分维度暂无可用数据",
+        "guard_snippet": "if missing_score_dimensions(): emit_insufficient_evidence() instead_of_total_score()",
+        "potential_consequence": "critic 建议偏向残缺数据"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:554-582",
+        "trigger_condition": "两个权重版本生效窗口重叠",
+        "guard_snippet": "reject_new_weight_version() when overlaps(existing_effective_window)",
+        "potential_consequence": "评分依据版本不唯一"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:645-673",
+        "trigger_condition": "两个操作者并发编辑同一核心对象",
+        "guard_snippet": "if submitted_version != current_version: reject_save_with_conflict()",
+        "potential_consequence": "后提交修改覆盖先前审计意图"
+    },
+    {
+        "location": "_bmad-output/planning-artifacts/glimpse-8.1-epics-and-stories.md:736-764",
+        "trigger_condition": "样本量不足时直接计算保护性指标告警",
+        "guard_snippet": "if sample_count < minimum_baseline: suppress_alert_and_mark_insufficient_data()",
+        "potential_consequence": "早期告警大量误报"
+    }
+]

@@ -1,0 +1,27 @@
+# Glimpse 8.0 对抗式审查报告
+
+审查对象：[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md)
+
+1. P0：版本门槛被文档自己绕过了。文档一方面明确承认缺少 7.2 的三类真实数据时，8.0 只能是设计图，另一方面却把自己标成“正式版本基线稿”，并继续给出正式实施阶段。这会把“待验证方向”伪装成“已获证据支持的主版本”，直接削弱版本治理与回退纪律。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L5) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L48) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L605)
+
+2. P0：critic 的核心打分函数不可执行。文档把可验证进化定义为可记录、可比较、可回放、可回退，但 reward 公式没有定义量纲、归一化方法、权重来源、样本窗口和显著性阈值。这样 critic 无法稳定比较两轮实验，所谓“进化”会退化成拍脑袋调参。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L96) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L99) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L348) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L353)
+
+3. P0：人机治理边界没有落到审批矩阵。文档把人定义为治理者而非打字员，但又把试验设计、内容与页面生成、分发适配、初步归因、候选更新提议都默认交给 AI。这里缺少“哪些动作必须审批、哪些动作可自动执行、哪些动作触发熔断”的明确矩阵，高风险行为会在没有可操作边界的前提下先跑起来。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L130) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L567) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L579)
+
+4. P0：阶段路线没有可审计的升级门槛。第一阶段、第二阶段、第三阶段写了能力顺序，但“跑出稳定数据之后”“前两阶段稳定后”都没有最小样本量、观察窗口、失败率上限、回归基线或允许升级的硬条件。结果是阶段切换无法由证据驱动，只能由主观判断驱动。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L603) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L625) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L632)
+
+5. P1：观测层范围明显超出 1-2 人团队的现实承载。文档要求同时追踪平台表现、风控事件、搜索与竞品、变现结果、人工耗时、审批日志以及社区与海外模式变化，但没有定义采集优先级、数据源可信度、采集频率、保留周期和采集失败时的降级策略。这和前文“低运维负担、低资本占用”的成立前提相冲突。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L64) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L67) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L298) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L306)
+
+6. P1：世界模型和策略模型仍停留在命名层，不足以指导实现。文档把它们放在系统核心位置，但没有给出状态表示、输入字段、更新规则、验证方式或最小可行的数据结构；同时第一阶段又明确不建设复杂世界模型训练管线，第二阶段却直接进入“世界模型权重更新”。这意味着架构先立名词，再把实现细节留空，后续极易失控扩张。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L278) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L322) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L621) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L627)
+
+7. P1：前台角色分类不能直接解决资源分配。文档强调按流量、信任、交易、资产四类前台理解平台，但同一平台天然可能兼具多个角色，前文也承认策略模型要判断某平台当前更适合承担流量前台还是交易前台。这里缺少冲突优先级和迁移规则，资源重排仍然会落回人工拍板。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L204) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L408) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L440)
+
+8. P1：Strategy Archive 和 Strategic Retreat 只有概念，没有控制机制。文档定义了归档和战略后撤，却没有说明触发阈值、冻结条件、归档格式、重启条件、最长后撤周期、后撤期间允许做什么。没有这些机制，它们只是优雅命名，不是可执行控制面。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L243) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L256) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L547) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L561)
+
+9. P1：海外成熟玩法的引入缺少本地化过滤器。文档大量吸收 newsletter、affiliate、sponsorship、programmatic SEO 等海外模式，但没有把平台政策差异、商业披露要求、账号风控差异、内容来源真实性约束写成“哪些可迁移、哪些不可迁移、迁移前必须验证什么”。这会把外部样板误用成直接可执行策略。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L306) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L424) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L434) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L487)
+
+10. P2：产品边界叙述前后不一致。文档前面强调 8.0 不是内容生成器、不是发稿工作流，但执行层和 AI 默认职责仍把内容生成、改写、分发适配、programmatic 页面生成列为核心责任。这样会导致实施时团队继续把主要精力投向内容流水线，而不是投向评价、试验和策略更新这些真正定义 8.0 的能力。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L20) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L340) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L579)
+
+11. P2：Teacher / Student / Judge 机制过早出现，容易把刚压下去的复杂度重新带回来。文档前面明确反对把复杂度误当进化，第一阶段也排除了重型多 Agent 控制平面，但学习机制和第三阶段又重新引入 teacher / student / judge 结构。如果没有清晰的触发条件和收益证明，这会非常像 5.x 那种“先堆机制，再等证据”的回潮。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L555) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L616) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L632)
+
+12. P2：文档没有把“风险调整后的利润复利”翻译成经营记账制度。目标写得很高阶，但没有对应的预算上限、实验成本归集、平台级利润口径、资产计分口径和最小复盘表。没有统一账本，后面的 critic、策略更新和资源重排都不会有坚实地基。[docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L158) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L160) [docs/glimpse-8.0-business-plan-gpt.md](docs/glimpse-8.0-business-plan-gpt.md#L288)
