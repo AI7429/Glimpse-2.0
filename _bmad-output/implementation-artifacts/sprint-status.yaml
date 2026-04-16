@@ -35,7 +35,7 @@
 # - Dev moves story to 'review', then runs code-review in a fresh context
 
 generated: 2026-04-15 00:00
-last_updated: 2026-04-15 10:20
+last_updated: 2026-04-16 13:05
 project: Glimpse-2.0
 project_key: NOKEY
 tracking_system: file-system
@@ -48,17 +48,17 @@ development_status:
   1-3-net-profit-calculation-service: done
   epic-1-retrospective: done
 
-  epic-2: backlog
-  2-1-ceu-lifecycle-management: backlog
-  2-2-strategy-card-state-machine: backlog
-  2-3-ceu-strategy-card-relationship-view: backlog
+  epic-2: done
+  2-1-ceu-lifecycle-management: done
+  2-2-strategy-card-state-machine: done
+  2-3-ceu-strategy-card-relationship-view: done
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-risk-classification-and-approval-request: backlog
-  3-2-approval-flow-and-audit: backlog
-  3-3-protected-actions-hard-guard: backlog
-  3-4-circuit-breaker-engine-and-rules: backlog
+  epic-3: in-progress
+  3-1-risk-classification-and-approval-request: done
+  3-2-approval-flow-and-audit: done
+  3-3-protected-actions-hard-guard: done
+  3-4-circuit-breaker-engine-and-rules: review
   3-5-four-level-rollback-and-recovery: backlog
   epic-3-retrospective: optional
 

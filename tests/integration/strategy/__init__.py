@@ -1,0 +1,1 @@
+"""Strategy integration tests package."""
