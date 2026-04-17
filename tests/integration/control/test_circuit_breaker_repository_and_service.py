@@ -127,6 +127,7 @@ class CircuitBreakerRepositoryAndServiceIntegrationTests(unittest.TestCase):
                 subject_id="RES-9",
                 requested_by="governor-1",
                 requested_at=_observed_at(),
+                is_high_risk=True,
             )
         )
         unrelated = self.service.evaluate_execution(
@@ -136,6 +137,7 @@ class CircuitBreakerRepositoryAndServiceIntegrationTests(unittest.TestCase):
                 subject_id="STR-9",
                 requested_by="governor-1",
                 requested_at=_observed_at(),
+                is_high_risk=True,
             )
         )
         exact = self.service.evaluate_execution(
@@ -145,6 +147,7 @@ class CircuitBreakerRepositoryAndServiceIntegrationTests(unittest.TestCase):
                 subject_id="STR-1",
                 requested_by="governor-1",
                 requested_at=_observed_at(),
+                is_high_risk=True,
             )
         )
 
@@ -175,6 +178,36 @@ class CircuitBreakerRepositoryAndServiceIntegrationTests(unittest.TestCase):
 
         self.assertEqual(len(first), 1)
         self.assertEqual(len(second), 1)
+
+    def test_higher_severity_trigger_upgrades_existing_active_record(self) -> None:
+        first = self.service.trigger(
+            CircuitBreakerEvaluationSnapshot(
+                subject_type="strategy",
+                subject_id="STR-2",
+                observed_at=_observed_at(),
+                manual_hours_spent=16.0,
+                manual_hours_budget=10.0,
+                evidence_complete=True,
+            )
+        )
+        upgraded = self.service.trigger(
+            CircuitBreakerEvaluationSnapshot(
+                subject_type="strategy",
+                subject_id="STR-2",
+                observed_at=datetime(2026, 4, 16, 12, 5, tzinfo=timezone.utc),
+                major_risk_event_count=3,
+                evidence_complete=True,
+            )
+        )
+        latest = self.repository.get_latest_record(subject_type="strategy", subject_id="STR-2")
+
+        self.assertEqual(first.breaker_no, upgraded.breaker_no)
+        self.assertEqual(upgraded.severity.value, "critical")
+        self.assertEqual(upgraded.trigger_reason, "major-risk-events-threshold-exceeded")
+        assert latest is not None
+        self.assertEqual(latest.breaker_no, first.breaker_no)
+        self.assertEqual(latest.severity.value, "critical")
+        self.assertEqual(latest.decision_basis["selected_rule_code"], "major-risk-events")
 
 
 if __name__ == "__main__":

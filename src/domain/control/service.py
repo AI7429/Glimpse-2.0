@@ -6,6 +6,8 @@ from typing import Protocol
 
 from src.domain.approval import ApprovalAction, ApprovalContextEvent, ApprovalService, ApprovalStatus
 from src.domain.control.models import (
+    CircuitBreakerExecutionRequest,
+    CircuitBreakerGateResult,
     GovernanceCapability,
     ProtectedActionAuditDraft,
     ProtectedActionAuditEvent,
@@ -37,10 +39,21 @@ class ProtectedActionRepository(Protocol):
         ...
 
 
+class CircuitBreakerServicePort(Protocol):
+    def evaluate_execution(self, request: CircuitBreakerExecutionRequest) -> CircuitBreakerGateResult:
+        ...
+
+
 class ProtectedActionService:
-    def __init__(self, repository: ProtectedActionRepository, approval_service: ApprovalService) -> None:
+    def __init__(
+        self,
+        repository: ProtectedActionRepository,
+        approval_service: ApprovalService,
+        circuit_breaker_service: CircuitBreakerServicePort | None = None,
+    ) -> None:
         self.repository = repository
         self.approval_service = approval_service
+        self.circuit_breaker_service = circuit_breaker_service
 
     def evaluate_action(
         self,
@@ -52,6 +65,55 @@ class ProtectedActionService:
         rule = self.repository.get_active_rule(normalized_action.action_type)
         if rule is None:
             return ProtectedActionCheckResult(allowed=True, blocking_reason=None)
+
+        breaker_result = self._evaluate_circuit_breaker(
+            normalized_action,
+        )
+        if breaker_result is not None:
+            audit = self.repository.record_audit(
+                ProtectedActionAuditDraft(
+                    action_type=normalized_action.action_type,
+                    subject_type=normalized_action.subject_type,
+                    subject_id=normalized_action.subject_id,
+                    actor=normalized_action.requested_by,
+                    event_type=ProtectedActionAuditEvent.BLOCKED,
+                    reason=normalized_action.reason,
+                    protection_level=rule.protection_level,
+                    action_payload=normalized_action.action_payload,
+                    block_mode=rule.block_mode,
+                    metadata={
+                        "blocking_reason": breaker_result.blocking_reason,
+                        "breaker_ref": breaker_result.breaker_ref,
+                        "blocked_scope": breaker_result.blocked_scope.value
+                        if breaker_result.blocked_scope is not None
+                        else None,
+                        "severity": breaker_result.severity.value
+                        if breaker_result.severity is not None
+                        else None,
+                        "rollback_level": breaker_result.rollback_level.value
+                        if breaker_result.rollback_level is not None
+                        else None,
+                        "recovery_requirements": list(breaker_result.recovery_requirements),
+                        "decision_basis": breaker_result.decision_basis,
+                    },
+                )
+            )
+            return ProtectedActionCheckResult(
+                allowed=False,
+                blocking_reason=breaker_result.blocking_reason,
+                required_capabilities=self._required_capabilities(rule),
+                double_confirm_required=rule.double_confirm_required,
+                protection_level=rule.protection_level,
+                block_mode=rule.block_mode,
+                audit_ref=audit.audit_no,
+                breaker_ref=breaker_result.breaker_ref,
+                blocked_scope=breaker_result.blocked_scope,
+                severity=breaker_result.severity,
+                rollback_level=breaker_result.rollback_level,
+                recovery_requirements=breaker_result.recovery_requirements,
+                decision_basis=breaker_result.decision_basis,
+                rule=rule,
+            )
 
         capability_set = _normalize_capabilities(capabilities)
         required_capabilities = self._required_capabilities(rule)
@@ -593,6 +655,33 @@ class ProtectedActionService:
                 continue
             return audit
         return None
+
+    def _evaluate_circuit_breaker(
+        self,
+        action: ProtectedActionRequest,
+        *,
+        allow_active_breaker_refs: tuple[str, ...] = (),
+    ) -> CircuitBreakerGateResult | None:
+        if self.circuit_breaker_service is None:
+            return None
+        result = self.circuit_breaker_service.evaluate_execution(
+            CircuitBreakerExecutionRequest(
+                action_type=action.action_type,
+                subject_type=action.subject_type,
+                subject_id=action.subject_id,
+                requested_by=action.requested_by,
+                requested_at=action.requested_at,
+                action_payload=action.action_payload,
+                is_high_risk=True,
+                allow_active_breaker_refs=tuple(
+                    _required_text(ref, "allow_active_breaker_refs")
+                    for ref in allow_active_breaker_refs
+                ),
+            )
+        )
+        if result.allowed:
+            return None
+        return result
 
     def _required_capabilities(self, rule: ProtectedActionRule) -> tuple[GovernanceCapability, ...]:
         capabilities = [GovernanceCapability.INITIATE]

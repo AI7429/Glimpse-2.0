@@ -682,6 +682,49 @@ class ApprovalServiceUnitTests(unittest.TestCase):
         self.assertIn("budget-change-event", detail.invalidation_sources)
         self.assertEqual(governance_decision.decision_type, ApprovalDecisionType.GOVERNANCE_ADJUDICATED)
 
+    def test_missing_requested_at_uses_latest_context_event_time(self) -> None:
+        repository = InMemoryApprovalRequestRepository()
+        service = ApprovalService(repository)
+
+        blocked = service.evaluate_action(
+            ApprovalAction(
+                action_type="increase-budget",
+                action_payload={"amount": 1000},
+                subject_type="experiment",
+                subject_id="EXP-0103B",
+                requested_by="operator-4",
+                requested_at=datetime(2026, 4, 16, 0, 0, tzinfo=timezone.utc),
+            )
+        )
+        service.approve(
+            blocked.approval_request.approval_no,
+            actor="approver-1",
+            comment="approved",
+            occurred_at=datetime(2026, 4, 16, 0, 15, tzinfo=timezone.utc),
+        )
+
+        result = service.evaluate_action(
+            ApprovalAction(
+                action_type="increase-budget",
+                action_payload={"amount": 1000},
+                subject_type="experiment",
+                subject_id="EXP-0103B",
+                requested_by="operator-4",
+            ),
+            context_events=(
+                ApprovalContextEvent(
+                    event_type="budget-change-event",
+                    occurred_at=datetime(2026, 4, 16, 1, 0, tzinfo=timezone.utc),
+                    details={"proposed_amount": 1200},
+                ),
+            ),
+        )
+
+        self.assertFalse(result.allowed)
+        self.assertEqual(result.approval_request.action_requested_at, datetime(2026, 4, 16, 1, 0, tzinfo=timezone.utc))
+        detail = service.get_request_detail(blocked.approval_request.approval_no)
+        self.assertEqual(detail.request.status, ApprovalStatus.CONTEXT_INVALIDATED)
+
     def test_partial_execution_remaining_scope_is_carried_into_reapproval(self) -> None:
         repository = InMemoryApprovalRequestRepository()
         service = ApprovalService(repository)

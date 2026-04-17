@@ -1,3 +1,7 @@
-from src.infrastructure.persistence.control.repository import ProtectedActionRepository
+from src.infrastructure.persistence.control.repository import (
+	CircuitBreakerRepository,
+	ControlRecoveryRepository,
+	ProtectedActionRepository,
+)
 
-__all__ = ["ProtectedActionRepository"]
+__all__ = ["CircuitBreakerRepository", "ControlRecoveryRepository", "ProtectedActionRepository"]

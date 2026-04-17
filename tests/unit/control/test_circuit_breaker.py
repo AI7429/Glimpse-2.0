@@ -160,6 +160,7 @@ class CircuitBreakerServiceUnitTests(unittest.TestCase):
                 subject_id="STR-9",
                 requested_by="governor-1",
                 requested_at=_observed_at(),
+                is_high_risk=True,
             )
         )
 
@@ -189,11 +190,37 @@ class CircuitBreakerServiceUnitTests(unittest.TestCase):
                 subject_id="STR-2",
                 requested_by="governor-1",
                 requested_at=_observed_at(),
+                is_high_risk=True,
             )
         )
 
         self.assertTrue(allowed.allowed)
         self.assertIsNone(allowed.breaker_ref)
+
+    def test_low_risk_action_is_not_blocked_by_active_breaker(self) -> None:
+        self.service.trigger(
+            CircuitBreakerEvaluationSnapshot(
+                subject_type="strategy",
+                subject_id="STR-1",
+                observed_at=_observed_at(),
+                major_risk_event_count=3,
+                evidence_complete=True,
+            )
+        )
+
+        allowed = self.service.evaluate_execution(
+            CircuitBreakerExecutionRequest(
+                action_type="read-only-status",
+                subject_type="strategy",
+                subject_id="STR-1",
+                requested_by="analyst-1",
+                requested_at=_observed_at(),
+                is_high_risk=False,
+            )
+        )
+
+        self.assertTrue(allowed.allowed)
+        self.assertIsNone(allowed.blocking_reason)
 
 
 if __name__ == "__main__":

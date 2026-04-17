@@ -35,7 +35,7 @@
 # - Dev moves story to 'review', then runs code-review in a fresh context
 
 generated: 2026-04-15 00:00
-last_updated: 2026-04-16 13:05
+last_updated: 2026-04-17 00:00
 project: Glimpse-2.0
 project_key: NOKEY
 tracking_system: file-system
@@ -58,14 +58,14 @@ development_status:
   3-1-risk-classification-and-approval-request: done
   3-2-approval-flow-and-audit: done
   3-3-protected-actions-hard-guard: done
-  3-4-circuit-breaker-engine-and-rules: review
-  3-5-four-level-rollback-and-recovery: backlog
+  3-4-circuit-breaker-engine-and-rules: done
+  3-5-four-level-rollback-and-recovery: review
   epic-3-retrospective: optional
 
-  epic-4: backlog
-  4-1-experiment-state-machine: backlog
-  4-2-experiment-result-linking-mvp: backlog
-  4-3-state-snapshot-generation-and-storage: backlog
+  epic-4: in-progress
+  4-1-experiment-state-machine: done
+  4-2-experiment-result-linking-mvp: done
+  4-3-state-snapshot-generation-and-storage: done
   4-4-critic-five-dimension-scoring: backlog
   4-5-critic-weight-governance-and-rollback: backlog
   4-6-replay-center: backlog

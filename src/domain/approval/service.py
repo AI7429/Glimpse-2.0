@@ -131,7 +131,7 @@ class ApprovalService:
         request_type: str = "execution-gate",
         context_events: tuple[ApprovalContextEvent, ...] = (),
     ) -> ApprovalGateResult:
-        normalized_action = self._normalize_action(action)
+        normalized_action = self._normalize_action(action, context_events=context_events)
         risk_level, fallback_used = self.classifier.classify(normalized_action.action_type)
         if risk_level == RiskLevel.LOW:
             audit_record = self.repository.create(
@@ -721,15 +721,28 @@ class ApprovalService:
         updated_payload["remaining_scope"] = remaining_scope
         return updated_payload
 
-    def _normalize_action(self, action: ApprovalAction) -> ApprovalAction:
+    def _normalize_action(
+        self,
+        action: ApprovalAction,
+        *,
+        context_events: tuple[ApprovalContextEvent, ...] = (),
+    ) -> ApprovalAction:
         return replace(
             action,
             action_type=_required_text(action.action_type, "action_type"),
             subject_type=_required_text(action.subject_type, "subject_type"),
             subject_id=_required_text(action.subject_id, "subject_id"),
             requested_by=_required_text(action.requested_by, "requested_by"),
-            requested_at=action.requested_at or _utc_now(),
+            requested_at=action.requested_at or self._requested_at_from_context(context_events),
         )
+
+    def _requested_at_from_context(
+        self,
+        context_events: tuple[ApprovalContextEvent, ...],
+    ) -> datetime:
+        if context_events:
+            return max(event.occurred_at for event in context_events)
+        return _utc_now()
 
     def _blocking_reason(self, risk_level: RiskLevel, fallback_used: bool) -> str:
         if fallback_used:

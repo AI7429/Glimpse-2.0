@@ -9,6 +9,20 @@ from src.domain.control.models import (
     CircuitBreakerRollbackLevel,
     CircuitBreakerScope,
     CircuitBreakerSeverity,
+    RecoveryCheckRequest,
+    RecoveryCheckResult,
+    RecoveryFreezeRecord,
+    RecoveryFreezeRecordDraft,
+    RecoveryFreezeStatus,
+    RecoveryUnlockRequest,
+    RecoveryUnlockResult,
+    RecoveryUnlockTargetState,
+    RollbackExecutionRequest,
+    RollbackExecutionResult,
+    RollbackExecutionStatus,
+    RollbackRecord,
+    RollbackRecordDraft,
+    RollbackValidationStatus,
     CircuitBreakerTrigger,
     GovernanceCapability,
     ProtectedActionAudit,
@@ -23,6 +37,7 @@ from src.domain.control.models import (
     ProtectionLevel,
 )
 from src.domain.control.circuit_breaker import CircuitBreakerService
+from src.domain.control.recovery import RecoveryService, RollbackCoordinator
 from src.domain.control.service import ProtectedActionService
 
 __all__ = [
@@ -39,6 +54,15 @@ __all__ = [
     "CircuitBreakerService",
     "CircuitBreakerTrigger",
     "GovernanceCapability",
+    "RecoveryCheckRequest",
+    "RecoveryCheckResult",
+    "RecoveryFreezeRecord",
+    "RecoveryFreezeRecordDraft",
+    "RecoveryFreezeStatus",
+    "RecoveryService",
+    "RecoveryUnlockRequest",
+    "RecoveryUnlockResult",
+    "RecoveryUnlockTargetState",
     "ProtectedActionAudit",
     "ProtectedActionAuditDraft",
     "ProtectedActionAuditEvent",
@@ -50,4 +74,11 @@ __all__ = [
     "ProtectedActionRuleStatus",
     "ProtectedActionService",
     "ProtectionLevel",
+    "RollbackCoordinator",
+    "RollbackExecutionRequest",
+    "RollbackExecutionResult",
+    "RollbackExecutionStatus",
+    "RollbackRecord",
+    "RollbackRecordDraft",
+    "RollbackValidationStatus",
 ]

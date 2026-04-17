@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 
 from src.domain.approval.models import ApprovalGateResult, ApprovalRequest, ApprovalRequestDetail, ApprovalStatus, RiskLevel
 from src.domain.control.models import (
+    CircuitBreakerGateResult,
+    CircuitBreakerRollbackLevel,
+    CircuitBreakerScope,
+    CircuitBreakerSeverity,
     GovernanceCapability,
     ProtectedActionAudit,
     ProtectedActionAuditDraft,
@@ -144,6 +148,16 @@ class FakeApprovalService:
             updated_at=datetime(2026, 4, 16, 0, 0, tzinfo=timezone.utc),
         )
         return ApprovalRequestDetail(request=request, decisions=())
+
+
+class FakeCircuitBreakerService:
+    def __init__(self, result: CircuitBreakerGateResult | None = None) -> None:
+        self.result = result or CircuitBreakerGateResult(allowed=True, blocking_reason=None)
+        self.requests = []
+
+    def evaluate_execution(self, request):
+        self.requests.append(request)
+        return self.result
 
 
 def _rule(
@@ -417,6 +431,112 @@ class ProtectedActionServiceUnitTests(unittest.TestCase):
         self.assertFalse(allowed.allowed)
         self.assertEqual(allowed.blocking_reason, "protected-action-double-confirmation-required")
         self.assertEqual(repository.audits[-1].event_type, ProtectedActionAuditEvent.CONFIRMATION_REQUIRED)
+
+    def test_protected_action_is_blocked_by_active_circuit_breaker(self) -> None:
+        repository = InMemoryProtectedActionRepository(
+            [_rule("execute-high-risk-recovery", protection_level=ProtectionLevel.GOVERNED, block_mode=ProtectedActionBlockMode.GOVERNANCE_REVIEW, extra_approval_required=True, double_confirm_required=True)]
+        )
+        breaker_service = FakeCircuitBreakerService(
+            CircuitBreakerGateResult(
+                allowed=False,
+                blocking_reason="circuit-breaker-active",
+                breaker_ref="CBR-0007",
+                blocked_scope=CircuitBreakerScope.SYSTEM,
+                severity=CircuitBreakerSeverity.CRITICAL,
+                rollback_level=CircuitBreakerRollbackLevel.SYSTEM,
+                recovery_requirements=("review-critical-risk-events",),
+                decision_basis={"selected_rule_code": "major-risk-events"},
+            )
+        )
+        service = ProtectedActionService(
+            repository,
+            FakeApprovalService(allowed=True, status=ApprovalStatus.APPROVED),
+            circuit_breaker_service=breaker_service,
+        )
+
+        blocked = service.evaluate_action(
+            ProtectedActionRequest(
+                action_type="execute-high-risk-recovery",
+                subject_type="system",
+                subject_id="SYS-9",
+                requested_by="governor-1",
+                reason="controlled recovery",
+            ),
+            capabilities=(GovernanceCapability.INITIATE,),
+        )
+
+        self.assertFalse(blocked.allowed)
+        self.assertEqual(blocked.blocking_reason, "circuit-breaker-active")
+        self.assertEqual(blocked.breaker_ref, "CBR-0007")
+        self.assertEqual(blocked.blocked_scope, CircuitBreakerScope.SYSTEM)
+        self.assertEqual(blocked.recovery_requirements, ("review-critical-risk-events",))
+        self.assertEqual(repository.audits[-1].event_type, ProtectedActionAuditEvent.BLOCKED)
+        self.assertEqual(repository.audits[-1].metadata["breaker_ref"], "CBR-0007")
+        self.assertTrue(breaker_service.requests[-1].is_high_risk)
+
+    def test_payload_cannot_smuggle_active_breaker_bypass(self) -> None:
+        repository = InMemoryProtectedActionRepository(
+            [_rule("execute-high-risk-recovery", protection_level=ProtectionLevel.GOVERNED, block_mode=ProtectedActionBlockMode.GOVERNANCE_REVIEW, extra_approval_required=True, double_confirm_required=True)]
+        )
+        breaker_service = FakeCircuitBreakerService(
+            CircuitBreakerGateResult(
+                allowed=False,
+                blocking_reason="circuit-breaker-active",
+                breaker_ref="CBR-0007",
+                blocked_scope=CircuitBreakerScope.SYSTEM,
+                severity=CircuitBreakerSeverity.CRITICAL,
+                rollback_level=CircuitBreakerRollbackLevel.SYSTEM,
+                recovery_requirements=("review-critical-risk-events",),
+                decision_basis={"selected_rule_code": "major-risk-events"},
+            )
+        )
+        service = ProtectedActionService(
+            repository,
+            FakeApprovalService(allowed=True, status=ApprovalStatus.APPROVED),
+            circuit_breaker_service=breaker_service,
+        )
+
+        blocked = service.evaluate_action(
+            ProtectedActionRequest(
+                action_type="execute-high-risk-recovery",
+                action_payload={"allow_active_breaker_refs": ["CBR-0007"]},
+                subject_type="system",
+                subject_id="SYS-9",
+                requested_by="governor-1",
+                reason="controlled recovery",
+            ),
+            capabilities=(GovernanceCapability.INITIATE,),
+        )
+
+        self.assertFalse(blocked.allowed)
+        self.assertEqual(blocked.blocking_reason, "circuit-breaker-active")
+        self.assertEqual(breaker_service.requests[-1].allow_active_breaker_refs, ())
+
+    def test_public_evaluate_action_does_not_expose_breaker_bypass_parameter(self) -> None:
+        repository = InMemoryProtectedActionRepository(
+            [_rule("execute-high-risk-recovery", protection_level=ProtectionLevel.GOVERNED, block_mode=ProtectedActionBlockMode.GOVERNANCE_REVIEW, extra_approval_required=True, double_confirm_required=True)]
+        )
+        service = ProtectedActionService(
+            repository,
+            FakeApprovalService(allowed=True, status=ApprovalStatus.APPROVED),
+            circuit_breaker_service=FakeCircuitBreakerService(),
+        )
+
+        with self.assertRaises(TypeError):
+            service.evaluate_action(
+                ProtectedActionRequest(
+                    action_type="execute-high-risk-recovery",
+                    subject_type="system",
+                    subject_id="SYS-9",
+                    requested_by="governor-1",
+                    reason="controlled recovery",
+                ),
+                capabilities=(GovernanceCapability.INITIATE,),
+                _allow_active_breaker_refs=("CBR-0007",),
+            )
+
+        with self.assertRaises(AttributeError):
+            getattr(service, "_evaluate_action")
 
 
 if __name__ == "__main__":

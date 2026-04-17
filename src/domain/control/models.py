@@ -52,6 +52,27 @@ class CircuitBreakerResolutionStatus(str, Enum):
     RESOLVED = "resolved"
 
 
+class RollbackExecutionStatus(str, Enum):
+    COMPLETED = "completed"
+    PARTIAL_FAILURE = "partial-failure"
+
+
+class RollbackValidationStatus(str, Enum):
+    PASSED = "passed"
+    FAILED = "failed"
+
+
+class RecoveryFreezeStatus(str, Enum):
+    ACTIVE = "active"
+    RELEASED = "released"
+
+
+class RecoveryUnlockTargetState(str, Enum):
+    MANUAL_CONTROL = "manual-control"
+    PENDING_RECOVERY = "pending-recovery"
+    PENDING_ROLLBACK = "pending-rollback"
+
+
 class ProtectedActionAuditEvent(str, Enum):
     BLOCKED = "blocked"
     CAPABILITY_DENIED = "capability-denied"
@@ -150,6 +171,8 @@ class CircuitBreakerExecutionRequest:
     requested_by: str = "system"
     requested_at: datetime | None = None
     action_payload: dict[str, Any] = field(default_factory=dict)
+    is_high_risk: bool = False
+    allow_active_breaker_refs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -163,6 +186,161 @@ class CircuitBreakerGateResult:
     recovery_requirements: tuple[str, ...] = ()
     decision_basis: dict[str, Any] = field(default_factory=dict)
     record: CircuitBreakerRecord | None = None
+
+
+@dataclass(frozen=True)
+class RollbackRecordDraft:
+    breaker_ref: str
+    subject_type: str
+    subject_id: str
+    rollback_level: CircuitBreakerRollbackLevel
+    target_state_or_version: str
+    requested_by: str
+    requested_at: datetime
+    executed_by: str
+    executed_at: datetime
+    reason: str
+    execution_status: RollbackExecutionStatus
+    validation_status: RollbackValidationStatus
+    validation_result: str
+    recovery_requirements: tuple[str, ...] = ()
+    decision_basis: dict[str, Any] = field(default_factory=dict)
+    failure_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class RollbackRecord:
+    id: str
+    rollback_no: str
+    breaker_ref: str
+    subject_type: str
+    subject_id: str
+    rollback_level: CircuitBreakerRollbackLevel
+    target_state_or_version: str
+    requested_by: str
+    requested_at: datetime
+    executed_by: str
+    executed_at: datetime
+    reason: str
+    execution_status: RollbackExecutionStatus
+    validation_status: RollbackValidationStatus
+    validation_result: str
+    recovery_requirements: tuple[str, ...]
+    decision_basis: dict[str, Any]
+    failure_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class RecoveryFreezeRecordDraft:
+    breaker_ref: str
+    rollback_ref: str
+    subject_type: str
+    subject_id: str
+    freeze_reason: str
+    created_by: str
+    created_at: datetime
+    status: RecoveryFreezeStatus = RecoveryFreezeStatus.ACTIVE
+    released_by: str | None = None
+    released_at: datetime | None = None
+    manual_conclusion: str | None = None
+    responsibility_owner: str | None = None
+    unlock_evidence: str | None = None
+    unlock_target_state: RecoveryUnlockTargetState | None = None
+    governance_audit_ref: str | None = None
+    approval_ref: str | None = None
+
+
+@dataclass(frozen=True)
+class RecoveryFreezeRecord:
+    id: str
+    freeze_no: str
+    breaker_ref: str
+    rollback_ref: str
+    subject_type: str
+    subject_id: str
+    freeze_reason: str
+    status: RecoveryFreezeStatus
+    created_by: str
+    created_at: datetime
+    released_by: str | None = None
+    released_at: datetime | None = None
+    manual_conclusion: str | None = None
+    responsibility_owner: str | None = None
+    unlock_evidence: str | None = None
+    unlock_target_state: RecoveryUnlockTargetState | None = None
+    governance_audit_ref: str | None = None
+    approval_ref: str | None = None
+
+
+@dataclass(frozen=True)
+class RollbackExecutionRequest:
+    breaker_ref: str
+    subject_type: str
+    subject_id: str
+    rollback_level: CircuitBreakerRollbackLevel
+    requested_by: str
+    requested_at: datetime | None = None
+    reason: str = ""
+    target_state_contract: str | None = None
+    recovery_requirements: tuple[str, ...] = ()
+    decision_basis: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RollbackExecutionResult:
+    record: RollbackRecord
+    freeze_record: RecoveryFreezeRecord | None = None
+
+
+@dataclass(frozen=True)
+class RecoveryUnlockRequest:
+    subject_type: str
+    subject_id: str
+    freeze_ref: str
+    requested_by: str
+    requested_at: datetime | None = None
+    reason: str = ""
+    manual_conclusion: str = ""
+    responsibility_owner: str = ""
+    unlock_evidence: str = ""
+    unlock_target_state: RecoveryUnlockTargetState | str | None = None
+    is_high_risk: bool = False
+    governance_action_type: str = "execute-high-risk-recovery"
+
+
+@dataclass(frozen=True)
+class RecoveryUnlockResult:
+    allowed: bool
+    blocking_reason: str | None
+    freeze_ref: str | None = None
+    audit_ref: str | None = None
+    approval_ref: str | None = None
+    unlock_target_state: RecoveryUnlockTargetState | None = None
+    freeze_record: RecoveryFreezeRecord | None = None
+
+
+@dataclass(frozen=True)
+class RecoveryCheckRequest:
+    breaker_ref: str
+    subject_type: str
+    subject_id: str
+    requested_by: str
+    requested_at: datetime | None = None
+    completed_requirements: tuple[str, ...] = ()
+    reason: str = ""
+    is_high_risk: bool = False
+    governance_action_type: str = "execute-high-risk-recovery"
+
+
+@dataclass(frozen=True)
+class RecoveryCheckResult:
+    allowed: bool
+    blocking_reason: str | None
+    rollback_ref: str | None = None
+    freeze_ref: str | None = None
+    missing_requirements: tuple[str, ...] = ()
+    audit_ref: str | None = None
+    approval_ref: str | None = None
 
 
 @dataclass(frozen=True)
@@ -230,4 +408,10 @@ class ProtectedActionCheckResult:
     block_mode: ProtectedActionBlockMode | None = None
     audit_ref: str | None = None
     approval_ref: str | None = None
+    breaker_ref: str | None = None
+    blocked_scope: CircuitBreakerScope | None = None
+    severity: CircuitBreakerSeverity | None = None
+    rollback_level: CircuitBreakerRollbackLevel | None = None
+    recovery_requirements: tuple[str, ...] = ()
+    decision_basis: dict[str, Any] = field(default_factory=dict)
     rule: ProtectedActionRule | None = None

@@ -6,12 +6,14 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
+from src.domain.control import CircuitBreakerService
+from src.domain.control.models import CircuitBreakerEvaluationSnapshot
 from src.domain.approval import ApprovalAction
 from src.domain.approval import ApprovalService
 from src.domain.approval.models import ApprovalStatus
 from src.domain.control import GovernanceCapability, ProtectedActionAuditEvent, ProtectedActionRequest, ProtectedActionService
 from src.infrastructure.persistence.approval.repository import ApprovalRequestRepository
-from src.infrastructure.persistence.control.repository import ProtectedActionRepository
+from src.infrastructure.persistence.control.repository import CircuitBreakerRepository, ProtectedActionRepository
 
 
 class ProtectedActionRepositoryAndServiceIntegrationTests(unittest.TestCase):
@@ -21,9 +23,15 @@ class ProtectedActionRepositoryAndServiceIntegrationTests(unittest.TestCase):
         self.connection = sqlite3.connect(self.db_path)
         self.approval_repository = ApprovalRequestRepository(self.connection)
         self.repository = ProtectedActionRepository(self.connection)
+        self.circuit_breaker_repository = CircuitBreakerRepository(self.connection)
         self.repository.initialize_schema()
         self.approval_service = ApprovalService(self.approval_repository)
-        self.service = ProtectedActionService(self.repository, self.approval_service)
+        self.circuit_breaker_service = CircuitBreakerService(self.circuit_breaker_repository)
+        self.service = ProtectedActionService(
+            self.repository,
+            self.approval_service,
+            circuit_breaker_service=self.circuit_breaker_service,
+        )
 
     def tearDown(self) -> None:
         self.connection.close()
@@ -35,8 +43,11 @@ class ProtectedActionRepositoryAndServiceIntegrationTests(unittest.TestCase):
         second = [rule.action_type for rule in self.repository.list_active_rules()]
 
         self.assertEqual(first, second)
-        self.assertEqual(len(second), 6)
+        self.assertEqual(len(second), 9)
         self.assertIn("execute-high-risk-recovery", second)
+        self.assertIn("start-high-risk-experiment", second)
+        self.assertIn("stop-high-risk-experiment", second)
+        self.assertIn("rollback-high-risk-experiment", second)
 
     def test_forbidden_action_is_blocked_and_audited(self) -> None:
         result = self.service.evaluate_action(
@@ -523,6 +534,75 @@ class ProtectedActionRepositoryAndServiceIntegrationTests(unittest.TestCase):
 
         self.assertEqual(len(first.audits), 1)
         self.assertEqual(len(second.audits), 1)
+
+    def test_active_circuit_breaker_blocks_protected_action_before_approval_flow(self) -> None:
+        self.circuit_breaker_service.trigger(
+            CircuitBreakerEvaluationSnapshot(
+                subject_type="system",
+                subject_id="SYS-3001",
+                observed_at=datetime(2026, 4, 16, 0, 0, tzinfo=timezone.utc),
+                major_risk_event_count=3,
+                evidence_complete=True,
+            )
+        )
+
+        blocked = self.service.evaluate_action(
+            ProtectedActionRequest(
+                action_type="execute-high-risk-recovery",
+                subject_type="system",
+                subject_id="SYS-3001",
+                requested_by="governor-1",
+                requested_at=datetime(2026, 4, 16, 0, 1, tzinfo=timezone.utc),
+                reason="controlled recovery",
+            ),
+            capabilities=(GovernanceCapability.INITIATE,),
+        )
+        detail = self.service.get_action_detail(
+            action_type="execute-high-risk-recovery",
+            subject_type="system",
+            subject_id="SYS-3001",
+        )
+
+        self.assertFalse(blocked.allowed)
+        self.assertEqual(blocked.blocking_reason, "circuit-breaker-active")
+        self.assertEqual(blocked.breaker_ref, "CBR-0001")
+        self.assertEqual(len(detail.audits), 1)
+        self.assertEqual(detail.audits[0].event_type, ProtectedActionAuditEvent.BLOCKED)
+        self.assertEqual(detail.audits[0].metadata["breaker_ref"], "CBR-0001")
+
+    def test_payload_cannot_bypass_active_circuit_breaker_gate(self) -> None:
+        self.circuit_breaker_service.trigger(
+            CircuitBreakerEvaluationSnapshot(
+                subject_type="system",
+                subject_id="SYS-3002",
+                observed_at=datetime(2026, 4, 16, 0, 0, tzinfo=timezone.utc),
+                major_risk_event_count=3,
+                evidence_complete=True,
+            )
+        )
+
+        blocked = self.service.evaluate_action(
+            ProtectedActionRequest(
+                action_type="execute-high-risk-recovery",
+                action_payload={"allow_active_breaker_refs": ["CBR-0001"]},
+                subject_type="system",
+                subject_id="SYS-3002",
+                requested_by="governor-1",
+                requested_at=datetime(2026, 4, 16, 0, 1, tzinfo=timezone.utc),
+                reason="controlled recovery",
+            ),
+            capabilities=(GovernanceCapability.INITIATE,),
+        )
+
+        self.assertFalse(blocked.allowed)
+        self.assertEqual(blocked.blocking_reason, "circuit-breaker-active")
+        detail = self.service.get_action_detail(
+            action_type="execute-high-risk-recovery",
+            subject_type="system",
+            subject_id="SYS-3002",
+        )
+        self.assertEqual(len(detail.audits), 1)
+        self.assertEqual(detail.audits[0].metadata["breaker_ref"], "CBR-0001")
 
 
 if __name__ == "__main__":

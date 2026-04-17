@@ -167,9 +167,13 @@ class CircuitBreakerService:
 
     def evaluate_execution(self, request: CircuitBreakerExecutionRequest) -> CircuitBreakerGateResult:
         normalized = self._normalize_request(request)
+        if not normalized.is_high_risk:
+            return CircuitBreakerGateResult(allowed=True, blocking_reason=None)
         active_records = self.repository.list_records(resolution_status=CircuitBreakerResolutionStatus.ACTIVE)
         blocking_record = self._find_blocking_record(active_records, normalized)
         if blocking_record is None:
+            return CircuitBreakerGateResult(allowed=True, blocking_reason=None)
+        if blocking_record.breaker_no in normalized.allow_active_breaker_refs:
             return CircuitBreakerGateResult(allowed=True, blocking_reason=None)
         return CircuitBreakerGateResult(
             allowed=False,
@@ -217,6 +221,11 @@ class CircuitBreakerService:
             subject_id=_required_text(request.subject_id, "subject_id"),
             requested_by=_required_text(request.requested_by, "requested_by"),
             requested_at=request.requested_at or _utc_now(),
+            is_high_risk=bool(request.is_high_risk),
+            allow_active_breaker_refs=tuple(
+                _required_text(ref, "allow_active_breaker_refs")
+                for ref in request.allow_active_breaker_refs
+            ),
         )
 
     def _scope_for(self, snapshot: CircuitBreakerEvaluationSnapshot) -> CircuitBreakerScope:

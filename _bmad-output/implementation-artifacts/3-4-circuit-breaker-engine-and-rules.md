@@ -1,6 +1,6 @@
 # Story 3.4: 实现熔断引擎与触发规则
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -44,6 +44,12 @@ so that 系统能够先保护经营面，再讨论继续执行。
   - [x] 编写多规则同时命中决策测试，验证系统只生成单一最终决策但保留全部命中规则与最终选定原因。
   - [x] 编写熔断后执行阻断集成测试，验证活动熔断存在时相关高风险动作无法继续进入执行路径。
   - [x] 编写活动熔断唯一性或并发等价回归测试，验证同一对象不会写出多个冲突 active 熔断记录。
+
+### Review Findings
+
+- [x] [Review][Patch] 熔断门禁未接入现有统一控制边界 [src/domain/control/service.py:40]
+- [x] [Review][Patch] 熔断执行判定当前会无差别阻断命中范围内的所有动作，未限制为相关高风险动作 [src/domain/control/circuit_breaker.py:168]
+- [x] [Review][Patch] 同对象已有 active 熔断时，后续更高严重级别命中会被静默降级为返回旧记录，无法升级最终决策 [src/infrastructure/persistence/control/repository.py:167]
 
 ## Dev Notes
 
