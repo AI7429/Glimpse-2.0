@@ -66,7 +66,7 @@ development_status:
   4-1-experiment-state-machine: done
   4-2-experiment-result-linking-mvp: done
   4-3-state-snapshot-generation-and-storage: done
-  4-4-critic-five-dimension-scoring: backlog
+  4-4-critic-five-dimension-scoring: done
   4-5-critic-weight-governance-and-rollback: backlog
   4-6-replay-center: backlog
   epic-4-retrospective: optional
