@@ -5,6 +5,8 @@ from datetime import datetime
 from enum import Enum
 
 from src.domain.control.models import GovernanceCapability
+from src.domain.replay.models import ReplayDetail
+from src.domain.strategy.models import StrategyCardEvidence, StrategyTransitionEntry
 
 
 class WorkbenchRole(str, Enum):
@@ -24,6 +26,13 @@ class WorkbenchViewKey(str, Enum):
     CRITIC_REPLAY = "critic-replay"
     APPROVAL_CONTROL = "approval-control"
     ARCHIVE_STAGE = "archive-stage"
+
+
+class StrategyArchiveCategory(str, Enum):
+    CURRENT_MAIN = "current-main"
+    HISTORICAL_HIGH_PERFORMANCE = "historical-high-performance"
+    FROZEN = "frozen"
+    RETIRED = "retired"
 
 
 @dataclass(frozen=True)
@@ -121,3 +130,25 @@ class WorkbenchConcurrencyConflictError(ValueError):
         self.expected_updated_at = expected_updated_at
         self.actual_updated_at = actual_updated_at
         super().__init__(f"{view_key.value}:{record_ref} version conflict")
+
+
+@dataclass(frozen=True)
+class StrategyArchiveSummary:
+    record_no: str
+    category: StrategyArchiveCategory
+    card_no: str
+    track: str
+    strategy_status: str
+    updated_at: datetime
+    last_transition_reason: str
+    recent_result: str | None = None
+    replay_ref: str | None = None
+
+
+@dataclass(frozen=True)
+class StrategyArchiveDetail:
+    summary: StrategyArchiveSummary
+    latest_result_evidence: StrategyCardEvidence | None
+    transition_history: tuple[StrategyTransitionEntry, ...]
+    replay: ReplayDetail
+    associated_experiment_refs: tuple[str, ...] = field(default_factory=tuple)
