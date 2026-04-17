@@ -68,7 +68,7 @@ development_status:
   4-3-state-snapshot-generation-and-storage: done
   4-4-critic-five-dimension-scoring: done
   4-5-critic-weight-governance-and-rollback: done
-  4-6-replay-center: backlog
+  4-6-replay-center: done
   epic-4-retrospective: optional
 
   epic-5: backlog

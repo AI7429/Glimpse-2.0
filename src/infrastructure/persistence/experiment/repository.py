@@ -199,6 +199,30 @@ class ExperimentRepository:
         self.connection.commit()
         return self.get_by_experiment_no(experiment_no)
 
+    def list_by_strategy_card_ref(self, strategy_card_ref: str) -> list[ExperimentRecord]:
+        rows = self.connection.execute(
+            "SELECT * FROM experiments WHERE strategy_card_ref = ? ORDER BY created_at ASC, experiment_no ASC",
+            (strategy_card_ref,),
+        ).fetchall()
+        return [_row_to_experiment(row) for row in rows]
+
+    def list_by_window(
+        self,
+        *,
+        window_start: datetime,
+        window_end: datetime,
+    ) -> list[ExperimentRecord]:
+        rows = self.connection.execute(
+            """
+            SELECT * FROM experiments
+            WHERE window_start <= ? AND window_end >= ?
+            ORDER BY window_start ASC, experiment_no ASC
+            """,
+            (_to_iso(window_end), _to_iso(window_start)),
+        ).fetchall()
+        return [_row_to_experiment(row) for row in rows]
+
+
     def append_history(self, experiment_no: str, entry: ExperimentTransitionEntry) -> ExperimentTransitionEntry:
         self._insert_history(self.connection, experiment_no, entry)
         self.connection.commit()

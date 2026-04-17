@@ -59,6 +59,17 @@ class ExperimentRepository(Protocol):
     def list_history(self, experiment_no: str) -> list[ExperimentTransitionEntry]:
         ...
 
+    def list_by_strategy_card_ref(self, strategy_card_ref: str) -> list[ExperimentRecord]:
+        ...
+
+    def list_by_window(
+        self,
+        *,
+        window_start: datetime,
+        window_end: datetime,
+    ) -> list[ExperimentRecord]:
+        ...
+
     def create_result_link(
         self,
         *,
@@ -262,6 +273,22 @@ class ExperimentService:
             experiment=experiment,
             history=history,
             result_summary=self.get_result_summary(experiment_no),
+        )
+
+    def list_by_strategy_card_ref(self, strategy_card_ref: str) -> tuple[ExperimentRecord, ...]:
+        return tuple(self.repository.list_by_strategy_card_ref(strategy_card_ref))
+
+    def list_by_window(
+        self,
+        *,
+        window_start: datetime,
+        window_end: datetime,
+    ) -> tuple[ExperimentRecord, ...]:
+        return tuple(
+            self.repository.list_by_window(
+                window_start=window_start,
+                window_end=window_end,
+            )
         )
 
     def link_result_entry(
