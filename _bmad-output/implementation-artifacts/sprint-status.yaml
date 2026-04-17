@@ -71,8 +71,8 @@ development_status:
   4-6-replay-center: done
   epic-4-retrospective: optional
 
-  epic-5: backlog
-  5-1-workbench-navigation-and-permission-skeleton: backlog
+  epic-5: in-progress
+  5-1-workbench-navigation-and-permission-skeleton: done
   5-2-core-object-operation-views: backlog
   5-3-strategy-archive-center: backlog
   epic-5-retrospective: optional
