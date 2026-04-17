@@ -174,6 +174,9 @@ class CEUService:
                 candidates.append(normalized)
         return candidates
 
+    def list_all(self) -> tuple[CEURecord, ...]:
+        return tuple(self.repository.list_all())
+
     def get_detail(self, ceu_no: str) -> CEUDetail:
         ceu = self.repository.get_by_ceu_no(ceu_no)
         summaries = self.summary_provider.load(ceu_no)

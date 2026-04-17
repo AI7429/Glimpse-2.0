@@ -263,6 +263,17 @@ class StrategyCardRepository:
         ).fetchall()
         return [_row_to_history(row) for row in rows]
 
+    def list_by_statuses(self, statuses: tuple[StrategyCardStatus, ...]) -> list[StrategyCardRecord]:
+        rows = self.connection.execute(
+            f"SELECT * FROM strategy_cards WHERE status IN ({','.join('?' for _ in statuses)}) ORDER BY card_no ASC",
+            tuple(status.value for status in statuses),
+        ).fetchall()
+        return [_row_to_card(row) for row in rows]
+
+    def list_all(self) -> list[StrategyCardRecord]:
+        rows = self.connection.execute("SELECT * FROM strategy_cards ORDER BY card_no ASC").fetchall()
+        return [_row_to_card(row) for row in rows]
+
 
 def _row_to_card(row: sqlite3.Row) -> StrategyCardRecord:
     return StrategyCardRecord(

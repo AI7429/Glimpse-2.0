@@ -3,7 +3,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timezone
 
-from src.domain.workbench.models import WorkbenchRole, WorkbenchUserRoleAssignment
+from src.domain.workbench.models import (
+    WorkbenchObjectChangeAudit,
+    WorkbenchRole,
+    WorkbenchUserRoleAssignment,
+    WorkbenchViewKey,
+)
 from src.infrastructure.persistence.ledger.repository import LedgerRepository
 
 
@@ -68,11 +73,92 @@ class WorkbenchRepository:
             for row in rows
         ]
 
+    def create_object_change_audit(
+        self,
+        *,
+        view_key: WorkbenchViewKey | str,
+        record_ref: str,
+        action: str,
+        changed_by: str,
+        reason: str,
+        outcome: str,
+        changed_at: datetime | None = None,
+        expected_updated_at: datetime | None = None,
+        actual_updated_at: datetime | None = None,
+        blocking_reason: str | None = None,
+    ) -> WorkbenchObjectChangeAudit:
+        when = changed_at or _utc_now()
+        cursor = self.connection.cursor()
+        cursor.execute("INSERT INTO workbench_object_change_audit_sequence DEFAULT VALUES")
+        sequence_id = cursor.lastrowid
+        audit_no = f"WBA-{sequence_id:04d}"
+        normalized_view_key = _view_key(view_key)
+        self.connection.execute(
+            """
+            INSERT INTO workbench_object_change_audits (
+                audit_no,
+                view_key,
+                record_ref,
+                action,
+                changed_by,
+                reason,
+                changed_at,
+                outcome,
+                expected_updated_at,
+                actual_updated_at,
+                blocking_reason
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                audit_no,
+                normalized_view_key.value,
+                record_ref,
+                action,
+                changed_by,
+                reason,
+                _to_iso(when),
+                outcome,
+                _to_iso(expected_updated_at) if expected_updated_at is not None else None,
+                _to_iso(actual_updated_at) if actual_updated_at is not None else None,
+                blocking_reason,
+            ),
+        )
+        self.connection.commit()
+        row = self.connection.execute(
+            "SELECT * FROM workbench_object_change_audits WHERE audit_no = ?",
+            (audit_no,),
+        ).fetchone()
+        if row is None:
+            raise LookupError(f"workbench audit not found: {audit_no}")
+        return _row_to_object_change_audit(row)
+
+    def list_object_change_audits(
+        self,
+        *,
+        view_key: WorkbenchViewKey | str,
+        record_ref: str,
+    ) -> list[WorkbenchObjectChangeAudit]:
+        rows = self.connection.execute(
+            """
+            SELECT * FROM workbench_object_change_audits
+            WHERE view_key = ? AND record_ref = ?
+            ORDER BY changed_at ASC, audit_no ASC
+            """,
+            (_view_key(view_key).value, record_ref),
+        ).fetchall()
+        return [_row_to_object_change_audit(row) for row in rows]
+
 
 def _role(value: WorkbenchRole | str) -> WorkbenchRole:
     if isinstance(value, WorkbenchRole):
         return value
     return WorkbenchRole(str(value).strip())
+
+
+def _view_key(value: WorkbenchViewKey | str) -> WorkbenchViewKey:
+    if isinstance(value, WorkbenchViewKey):
+        return value
+    return WorkbenchViewKey(str(value).strip())
 
 
 def _utc_now() -> datetime:
@@ -85,3 +171,19 @@ def _to_iso(value: datetime) -> str:
 
 def _from_iso(value: str) -> datetime:
     return datetime.fromisoformat(value)
+
+
+def _row_to_object_change_audit(row: sqlite3.Row) -> WorkbenchObjectChangeAudit:
+    return WorkbenchObjectChangeAudit(
+        audit_no=row["audit_no"],
+        view_key=WorkbenchViewKey(row["view_key"]),
+        record_ref=row["record_ref"],
+        action=row["action"],
+        changed_by=row["changed_by"],
+        reason=row["reason"],
+        changed_at=_from_iso(row["changed_at"]),
+        outcome=row["outcome"],
+        expected_updated_at=_from_iso(row["expected_updated_at"]) if row["expected_updated_at"] else None,
+        actual_updated_at=_from_iso(row["actual_updated_at"]) if row["actual_updated_at"] else None,
+        blocking_reason=row["blocking_reason"],
+    )

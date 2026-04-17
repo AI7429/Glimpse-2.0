@@ -73,7 +73,7 @@ development_status:
 
   epic-5: in-progress
   5-1-workbench-navigation-and-permission-skeleton: done
-  5-2-core-object-operation-views: backlog
+  5-2-core-object-operation-views: done
   5-3-strategy-archive-center: backlog
   epic-5-retrospective: optional
 

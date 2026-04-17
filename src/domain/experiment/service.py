@@ -70,6 +70,9 @@ class ExperimentRepository(Protocol):
     ) -> list[ExperimentRecord]:
         ...
 
+    def list_all(self) -> list[ExperimentRecord]:
+        ...
+
     def create_result_link(
         self,
         *,
@@ -290,6 +293,9 @@ class ExperimentService:
                 window_end=window_end,
             )
         )
+
+    def list_all(self) -> tuple[ExperimentRecord, ...]:
+        return tuple(self.repository.list_all())
 
     def link_result_entry(
         self,

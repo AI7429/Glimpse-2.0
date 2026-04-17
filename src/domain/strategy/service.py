@@ -45,6 +45,12 @@ class StrategyCardRepository(Protocol):
     def list_history(self, card_no: str) -> list[StrategyTransitionEntry]:
         ...
 
+    def list_by_statuses(self, statuses: tuple[StrategyCardStatus, ...]) -> list[StrategyCardRecord]:
+        ...
+
+    def list_all(self) -> list[StrategyCardRecord]:
+        ...
+
 
 class StrategyCardService:
     def __init__(self, repository: StrategyCardRepository) -> None:
@@ -123,6 +129,12 @@ class StrategyCardService:
 
     def get_detail(self, card_no: str) -> StrategyCardRecord:
         return self.repository.get_by_card_no(card_no)
+
+    def list_by_statuses(self, statuses: tuple[StrategyCardStatus, ...]) -> tuple[StrategyCardRecord, ...]:
+        return tuple(self.repository.list_by_statuses(statuses))
+
+    def list_all(self) -> tuple[StrategyCardRecord, ...]:
+        return tuple(self.repository.list_all())
 
     def list_history(self, card_no: str) -> list[StrategyTransitionEntry]:
         return self.repository.list_history(card_no)

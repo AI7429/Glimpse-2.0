@@ -266,6 +266,12 @@ class LedgerRepository:
         ).fetchall()
         return [_row_to_entry(row) for row in rows]
 
+    def list_all(self) -> list[LedgerEntry]:
+        rows = self.connection.execute(
+            "SELECT * FROM ledger_entries ORDER BY occurred_at ASC, entry_no ASC"
+        ).fetchall()
+        return [_row_to_entry(row) for row in rows]
+
     def count_entries(self) -> int:
         row = self.connection.execute("SELECT COUNT(*) AS count FROM ledger_entries").fetchone()
         return int(row["count"])

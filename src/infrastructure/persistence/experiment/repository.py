@@ -222,6 +222,12 @@ class ExperimentRepository:
         ).fetchall()
         return [_row_to_experiment(row) for row in rows]
 
+    def list_all(self) -> list[ExperimentRecord]:
+        rows = self.connection.execute(
+            "SELECT * FROM experiments ORDER BY created_at ASC, experiment_no ASC"
+        ).fetchall()
+        return [_row_to_experiment(row) for row in rows]
+
 
     def append_history(self, experiment_no: str, entry: ExperimentTransitionEntry) -> ExperimentTransitionEntry:
         self._insert_history(self.connection, experiment_no, entry)

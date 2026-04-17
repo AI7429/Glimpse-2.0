@@ -99,6 +99,13 @@ class WorkbenchService:
     def get_role_permission_matrix(self) -> tuple[WorkbenchRoleProfile, ...]:
         return tuple(self._ROLE_PROFILES.values())
 
+    def get_view_access(self, user_id: str, view_key: WorkbenchViewKey | str) -> WorkbenchViewAccess:
+        target = _view_key(view_key)
+        for access in self.list_navigation_for_user(user_id):
+            if access.item.view_key == target:
+                return access
+        raise LookupError(f"workbench view not found: {target.value}")
+
     def list_navigation_for_user(self, user_id: str) -> tuple[WorkbenchViewAccess, ...]:
         assignment = self.repository.get_role_assignment(_required_text(user_id, "user_id"))
         profile = self._ROLE_PROFILES[assignment.role]
@@ -127,8 +134,14 @@ class WorkbenchService:
 
     def can_access_view(self, user_id: str, view_key: WorkbenchViewKey | str) -> bool:
         try:
-            target = _view_key(view_key)
-            return any(access.item.view_key == target for access in self.list_navigation_for_user(user_id))
+            self.get_view_access(user_id, view_key)
+            return True
+        except LookupError:
+            return False
+
+    def can_operate_view(self, user_id: str, view_key: WorkbenchViewKey | str) -> bool:
+        try:
+            return "operate" in self.get_view_access(user_id, view_key).available_actions
         except LookupError:
             return False
 
