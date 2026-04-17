@@ -25,6 +25,12 @@ class CriticRecommendation(str, Enum):
     RETIRE = "retire"
 
 
+class CriticWeightVersionStatus(str, Enum):
+    PENDING_APPROVAL = "pending-approval"
+    ACTIVE = "active"
+    SUPERSEDED = "superseded"
+
+
 @dataclass(frozen=True)
 class CriticDimensionScore:
     dimension_key: str
@@ -44,6 +50,28 @@ class CriticWeightVersion:
     approval_request_ref: str | None = None
     rolled_back_from_ref: str | None = None
     is_current: bool = True
+    status: CriticWeightVersionStatus = CriticWeightVersionStatus.ACTIVE
+
+
+@dataclass(frozen=True)
+class CriticWeightChangeDraft:
+    effective_month: str
+    weight_payload: dict[str, float]
+    change_reason: str
+    expected_impact: str
+    review_due_at: datetime
+    affected_subject_refs: tuple[str, ...] = ()
+    requested_by: str = "system"
+    requested_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class CriticWeightProposalResult:
+    version: CriticWeightVersion
+    approval_request_ref: str | None
+    approval_required: bool
+    blocking_reason: str | None
+    previous_version_no: str | None = None
 
 
 @dataclass(frozen=True)

@@ -3,13 +3,17 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Protocol
 
+from src.domain.approval.models import ApprovalAction, ApprovalGateResult, ApprovalRequest, ApprovalStatus
 from src.domain.critic.models import (
+    CriticWeightChangeDraft,
     CriticDimensionScore,
     CriticEvaluation,
     CriticEvidenceStatus,
+    CriticWeightProposalResult,
     CriticRecommendation,
     CriticSubjectType,
     CriticWeightVersion,
+    CriticWeightVersionStatus,
 )
 from src.domain.experiment.models import ExperimentRecord
 from src.domain.state_snapshot import SnapshotSubjectType, StateSnapshot
@@ -35,6 +39,28 @@ class CriticEvaluationRepository(Protocol):
     def get_current_weight_version(self) -> CriticWeightVersion:
         ...
 
+    def create_weight_version(self, draft: CriticWeightVersion) -> CriticWeightVersion:
+        ...
+
+    def get_weight_version_by_no(self, version_no: str) -> CriticWeightVersion:
+        ...
+
+    def list_weight_versions(self) -> list[CriticWeightVersion]:
+        ...
+
+    def update_weight_version_approval_request_ref(
+        self,
+        version_no: str,
+        approval_request_ref: str,
+    ) -> CriticWeightVersion:
+        ...
+
+    def activate_weight_version(self, version_no: str) -> CriticWeightVersion:
+        ...
+
+    def get_previous_published_weight_version(self, version_no: str) -> CriticWeightVersion | None:
+        ...
+
 
 class ExperimentRepositoryPort(Protocol):
     def get_by_experiment_no(self, experiment_no: str) -> ExperimentRecord:
@@ -53,6 +79,22 @@ class StateSnapshotRepositoryPort(Protocol):
         window_start: datetime | None = None,
         window_end: datetime | None = None,
     ) -> list[StateSnapshot]:
+        ...
+
+
+class ApprovalServicePort(Protocol):
+    def evaluate_action(
+        self,
+        action: ApprovalAction,
+        *,
+        request_type: str = "execution-gate",
+        context_events: tuple = (),
+    ) -> ApprovalGateResult:
+        ...
+
+
+class ApprovalRepositoryPort(Protocol):
+    def get_by_approval_no(self, approval_no: str) -> ApprovalRequest:
         ...
 
 
@@ -378,6 +420,197 @@ def _required_text(value: str, field_name: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{field_name} is required")
     return value.strip()
+
+
+class CriticWeightGovernanceService:
+    _WEIGHT_KEYS = {
+        "revenue_contribution",
+        "asset_compounding",
+        "transferability",
+        "risk_loss",
+        "human_effort",
+    }
+
+    def __init__(
+        self,
+        repository: CriticEvaluationRepository,
+        *,
+        approval_service: ApprovalServicePort,
+        approval_repository: ApprovalRepositoryPort,
+    ) -> None:
+        self.repository = repository
+        self.approval_service = approval_service
+        self.approval_repository = approval_repository
+
+    def propose_weight_change(self, draft: CriticWeightChangeDraft) -> CriticWeightProposalResult:
+        requested_by = _required_text(draft.requested_by, "requested_by")
+        requested_at = draft.requested_at or _utc_now()
+        change_reason = _required_text(draft.change_reason, "change_reason")
+        expected_impact = _required_text(draft.expected_impact, "expected_impact")
+        effective_month = _normalized_effective_month(draft.effective_month)
+        self._validate_weight_payload(draft.weight_payload)
+
+        current = self.repository.get_current_weight_version()
+        if effective_month == current.effective_month:
+            raise ValueError("critic-weight-month-frozen")
+        if any(version.effective_month == effective_month for version in self.repository.list_weight_versions()):
+            raise ValueError("critic-weight-effective-month-conflict")
+
+        proposal = self.repository.create_weight_version(
+            CriticWeightVersion(
+                id="",
+                version_no="",
+                effective_month=effective_month,
+                weight_payload=dict(draft.weight_payload),
+                change_reason=change_reason,
+                expected_impact=expected_impact,
+                review_due_at=draft.review_due_at,
+                approval_request_ref=None,
+                rolled_back_from_ref=None,
+                is_current=False,
+                status=CriticWeightVersionStatus.PENDING_APPROVAL,
+            )
+        )
+
+        gate = self.approval_service.evaluate_action(
+            ApprovalAction(
+                action_type="modify-critic-weight",
+                action_payload={
+                    "effective_month": effective_month,
+                    "requested_change_date": requested_at.date().isoformat(),
+                    "affected_subject_refs": list(draft.affected_subject_refs),
+                    "before_weight_payload": dict(current.weight_payload),
+                    "after_weight_payload": dict(draft.weight_payload),
+                    "previous_version_no": current.version_no,
+                    "change_reason": change_reason,
+                    "expected_impact": expected_impact,
+                    "review_due_at": draft.review_due_at.isoformat(),
+                },
+                subject_type="critic-weight-version",
+                subject_id=proposal.version_no,
+                requested_by=requested_by,
+                requested_at=requested_at,
+            ),
+            request_type="critic-weight-governance",
+        )
+
+        if gate.audit_ref is not None:
+            proposal = self.repository.update_weight_version_approval_request_ref(
+                proposal.version_no,
+                gate.audit_ref,
+            )
+
+        return CriticWeightProposalResult(
+            version=proposal,
+            approval_request_ref=proposal.approval_request_ref,
+            approval_required=gate.approval_required,
+            blocking_reason=gate.blocking_reason,
+            previous_version_no=current.version_no,
+        )
+
+    def propose_rollback(
+        self,
+        *,
+        rollback_reason: str,
+        expected_impact: str,
+        review_due_at: datetime,
+        requested_by: str,
+        requested_at: datetime | None = None,
+    ) -> CriticWeightProposalResult:
+        actor = _required_text(requested_by, "requested_by")
+        event_time = requested_at or _utc_now()
+        current = self.repository.get_current_weight_version()
+        rollback_target = self.repository.get_previous_published_weight_version(current.version_no)
+        if rollback_target is None:
+            raise ValueError("critic-weight-no-rollback-target")
+
+        proposal = self.repository.create_weight_version(
+            CriticWeightVersion(
+                id="",
+                version_no="",
+                effective_month=current.effective_month,
+                weight_payload=dict(rollback_target.weight_payload),
+                change_reason=_required_text(rollback_reason, "rollback_reason"),
+                expected_impact=_required_text(expected_impact, "expected_impact"),
+                review_due_at=review_due_at,
+                approval_request_ref=None,
+                rolled_back_from_ref=current.version_no,
+                is_current=False,
+                status=CriticWeightVersionStatus.PENDING_APPROVAL,
+            )
+        )
+
+        gate = self.approval_service.evaluate_action(
+            ApprovalAction(
+                action_type="rollback-critic-weight",
+                action_payload={
+                    "rollback_reason": rollback_reason,
+                    "requested_change_date": event_time.date().isoformat(),
+                    "rollback_from_version_no": current.version_no,
+                    "rollback_to_version_no": rollback_target.version_no,
+                    "before_weight_payload": dict(current.weight_payload),
+                    "after_weight_payload": dict(rollback_target.weight_payload),
+                    "review_due_at": review_due_at.isoformat(),
+                    "expected_impact": expected_impact,
+                },
+                subject_type="critic-weight-version",
+                subject_id=proposal.version_no,
+                requested_by=actor,
+                requested_at=event_time,
+            ),
+            request_type="critic-weight-governance",
+        )
+
+        if gate.audit_ref is not None:
+            proposal = self.repository.update_weight_version_approval_request_ref(
+                proposal.version_no,
+                gate.audit_ref,
+            )
+
+        return CriticWeightProposalResult(
+            version=proposal,
+            approval_request_ref=proposal.approval_request_ref,
+            approval_required=gate.approval_required,
+            blocking_reason=gate.blocking_reason,
+            previous_version_no=rollback_target.version_no,
+        )
+
+    def activate_weight_version(self, version_no: str) -> CriticWeightVersion:
+        version = self.repository.get_weight_version_by_no(version_no)
+        if version.status != CriticWeightVersionStatus.PENDING_APPROVAL:
+            raise ValueError("critic-weight-version-not-pending-approval")
+        if version.approval_request_ref is None:
+            raise ValueError("critic-weight-approval-required")
+        approval_request = self.approval_repository.get_by_approval_no(version.approval_request_ref)
+        if approval_request.status != ApprovalStatus.APPROVED:
+            raise ValueError("critic-weight-approval-not-approved")
+        if approval_request.subject_id != version.version_no:
+            raise ValueError("critic-weight-approval-version-mismatch")
+        return self.repository.activate_weight_version(version.version_no)
+
+    def get_weight_version(self, version_no: str) -> CriticWeightVersion:
+        return self.repository.get_weight_version_by_no(version_no)
+
+    def list_weight_versions(self) -> tuple[CriticWeightVersion, ...]:
+        return tuple(self.repository.list_weight_versions())
+
+    def _validate_weight_payload(self, payload: dict[str, float]) -> None:
+        if set(payload.keys()) != self._WEIGHT_KEYS:
+            raise ValueError("critic-weight-payload-keys-invalid")
+        total = 0.0
+        for key, raw_value in payload.items():
+            value = float(raw_value)
+            if value < 0.0:
+                raise ValueError(f"critic-weight-{key}-negative")
+            total += value
+        if round(total, 6) != 1.0:
+            raise ValueError("critic-weight-payload-total-invalid")
+
+
+def _normalized_effective_month(value: str) -> str:
+    normalized = _required_text(value, "effective_month")
+    datetime.strptime(f"{normalized}-01", "%Y-%m-%d")
+    return normalized
 
 
 def _utc_now() -> datetime:

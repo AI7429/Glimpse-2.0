@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime
 
 from src.domain.critic.models import (
+    CriticWeightVersionStatus,
     CriticDimensionScore,
     CriticEvaluation,
     CriticEvidenceStatus,
@@ -147,6 +148,134 @@ class CriticRepository:
             raise LookupError("current critic weight version not found")
         return _row_to_weight_version(row)
 
+    def create_weight_version(self, draft: CriticWeightVersion) -> CriticWeightVersion:
+        cursor = self.connection.cursor()
+        try:
+            cursor.execute("BEGIN IMMEDIATE")
+            version_no = self._next_weight_version_no(cursor)
+            record = CriticWeightVersion(
+                id=str(uuid.uuid4()),
+                version_no=version_no,
+                effective_month=draft.effective_month,
+                weight_payload=dict(draft.weight_payload),
+                change_reason=draft.change_reason,
+                expected_impact=draft.expected_impact,
+                review_due_at=draft.review_due_at,
+                approval_request_ref=draft.approval_request_ref,
+                rolled_back_from_ref=draft.rolled_back_from_ref,
+                is_current=draft.is_current,
+                status=draft.status,
+            )
+            cursor.execute(
+                """
+                INSERT INTO critic_weight_versions (
+                    id,
+                    version_no,
+                    effective_month,
+                    weight_payload,
+                    change_reason,
+                    expected_impact,
+                    review_due_at,
+                    approval_request_ref,
+                    rolled_back_from_ref,
+                    is_current,
+                    status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    record.id,
+                    record.version_no,
+                    record.effective_month,
+                    json.dumps(record.weight_payload, sort_keys=True),
+                    record.change_reason,
+                    record.expected_impact,
+                    _to_iso(record.review_due_at),
+                    record.approval_request_ref,
+                    record.rolled_back_from_ref,
+                    1 if record.is_current else 0,
+                    record.status.value,
+                ),
+            )
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+        return record
+
+    def get_weight_version_by_no(self, version_no: str) -> CriticWeightVersion:
+        row = self.connection.execute(
+            "SELECT * FROM critic_weight_versions WHERE version_no = ?",
+            (version_no,),
+        ).fetchone()
+        if row is None:
+            raise LookupError(f"critic weight version not found: {version_no}")
+        return _row_to_weight_version(row)
+
+    def list_weight_versions(self) -> list[CriticWeightVersion]:
+        rows = self.connection.execute(
+            "SELECT * FROM critic_weight_versions ORDER BY version_no ASC"
+        ).fetchall()
+        return [_row_to_weight_version(row) for row in rows]
+
+    def update_weight_version_approval_request_ref(
+        self,
+        version_no: str,
+        approval_request_ref: str,
+    ) -> CriticWeightVersion:
+        self.connection.execute(
+            "UPDATE critic_weight_versions SET approval_request_ref = ? WHERE version_no = ?",
+            (approval_request_ref, version_no),
+        )
+        self.connection.commit()
+        return self.get_weight_version_by_no(version_no)
+
+    def activate_weight_version(self, version_no: str) -> CriticWeightVersion:
+        cursor = self.connection.cursor()
+        try:
+            cursor.execute("BEGIN IMMEDIATE")
+            row = cursor.execute(
+                "SELECT * FROM critic_weight_versions WHERE version_no = ?",
+                (version_no,),
+            ).fetchone()
+            if row is None:
+                raise LookupError(f"critic weight version not found: {version_no}")
+            cursor.execute(
+                "UPDATE critic_weight_versions SET is_current = 0, status = ? WHERE is_current = 1 AND version_no != ?",
+                (CriticWeightVersionStatus.SUPERSEDED.value, version_no),
+            )
+            cursor.execute(
+                "UPDATE critic_weight_versions SET is_current = 1, status = ? WHERE version_no = ?",
+                (CriticWeightVersionStatus.ACTIVE.value, version_no),
+            )
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+        return self.get_weight_version_by_no(version_no)
+
+    def get_previous_published_weight_version(self, version_no: str) -> CriticWeightVersion | None:
+        row = self.connection.execute(
+            """
+            SELECT * FROM critic_weight_versions
+            WHERE version_no != ? AND status != ?
+            ORDER BY version_no DESC
+            LIMIT 1
+            """,
+            (version_no, CriticWeightVersionStatus.PENDING_APPROVAL.value),
+        ).fetchone()
+        if row is None:
+            return None
+        return _row_to_weight_version(row)
+
+    def _next_weight_version_no(self, cursor: sqlite3.Cursor) -> str:
+        row = cursor.execute(
+            "SELECT version_no FROM critic_weight_versions ORDER BY version_no DESC LIMIT 1"
+        ).fetchone()
+        if row is None:
+            return "WGT-0001"
+        sequence_no = int(str(row["version_no"]).split("-")[-1]) + 1
+        return f"WGT-{sequence_no:04d}"
+
 
 def _row_to_evaluation(row: sqlite3.Row) -> CriticEvaluation:
     raw_dimension_scores = json.loads(row["dimension_scores"])
@@ -191,6 +320,7 @@ def _row_to_weight_version(row: sqlite3.Row) -> CriticWeightVersion:
         approval_request_ref=row["approval_request_ref"],
         rolled_back_from_ref=row["rolled_back_from_ref"],
         is_current=bool(row["is_current"]),
+        status=CriticWeightVersionStatus(row["status"]),
     )
 
 
